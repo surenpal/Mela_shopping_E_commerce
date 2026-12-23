@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: mela
+      POSTGRES_PASSWORD: mela
+      POSTGRES_DB: mela
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - mela-data:/var/lib/postgresql
+
+volumes:
+  mela-data:
