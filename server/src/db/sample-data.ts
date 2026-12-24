@@ -1,0 +1,223 @@
+// Sample catalog. Prices are in cents.
+export const sampleCategories = ['Home', 'Kitchen', 'Beauty', 'Wear', 'Tech', 'Ride'];
+
+type SampleProduct = {
+  slug: string;
+  category: string;
+  title: string;
+  description: string;
+  image: string;
+  alt: string;
+  tint: string;
+  price: number;
+  option: string;
+  variants: [name: string, stock: number][];
+  details: { label: string; value: string }[];
+};
+
+export const sampleProducts: SampleProduct[] = [
+  {
+    slug: 'embrace-lounge-chair',
+    category: 'home',
+    title: 'Embrace lounge chair',
+    description: 'A deep curve that fits one person well and two people closely. It turns on its base.',
+    image: '/products/chair.webp',
+    alt: 'Curved lounge chair with a cushion on a round metal base',
+    tint: '#E3E7CF',
+    price: 64000,
+    option: 'fabric',
+    variants: [['Velvet', 5], ['Linen', 4], ['Wool', 0]],
+    details: [
+      { label: 'Dimensions', value: '112 x 98 x 74 cm' },
+      { label: 'Weight', value: '31 kg' },
+      { label: 'Made of', value: 'Beech, foam, steel' },
+    ],
+  },
+  {
+    slug: 'amber-road-perfume',
+    category: 'beauty',
+    title: 'Amber Road perfume',
+    description: 'Black pepper first, then warm amber. It stays on skin and on scarves.',
+    image: '/products/rose.webp',
+    alt: 'Square glass perfume bottle with a round cap',
+    tint: '#F3E3CF',
+    price: 4800,
+    option: 'size',
+    variants: [['30 ml', 14], ['50 ml', 3], ['100 ml', 0]],
+    details: [
+      { label: 'Dimensions', value: '9 x 5 x 15 cm' },
+      { label: 'Weight', value: '310 g' },
+      { label: 'Made of', value: 'Glass, alcohol, oils' },
+    ],
+  },
+  {
+    slug: 'monolith-speaker',
+    category: 'tech',
+    title: 'Monolith speaker',
+    description: 'One solid cabinet with bass you feel before you hear it.',
+    image: '/products/speaker.webp',
+    alt: 'Tall speaker with two round cones',
+    tint: '#EFDFD3',
+    price: 42000,
+    option: 'plug',
+    variants: [['Japan', 6], ['US', 2], ['EU', 8]],
+    details: [
+      { label: 'Dimensions', value: '28 x 24 x 52 cm' },
+      { label: 'Weight', value: '9.4 kg' },
+      { label: 'Made of', value: 'Hardwood ply, steel' },
+    ],
+  },
+  {
+    slug: 'first-light-moka-pot',
+    category: 'kitchen',
+    title: 'First Light moka pot',
+    description: 'Eight flat sides, one loud gurgle and very strong coffee.',
+    image: '/products/moka.webp',
+    alt: 'Eight-sided moka pot with a curved handle',
+    tint: '#DDE9EF',
+    price: 5800,
+    option: 'cups',
+    variants: [['3 cup', 16], ['6 cup', 7]],
+    details: [
+      { label: 'Dimensions', value: '16 x 10 x 21 cm' },
+      { label: 'Weight', value: '640 g' },
+      { label: 'Made of', value: 'Aluminum, bakelite' },
+    ],
+  },
+  {
+    slug: 'after-eight-watch',
+    category: 'wear',
+    title: 'After Eight watch',
+    description: 'Twelve marks, two hands and nothing that needs charging.',
+    image: '/products/watch.webp',
+    alt: 'Watch with a black dial and twelve marks',
+    tint: '#D8E8DF',
+    price: 21000,
+    option: 'strap',
+    variants: [['Short', 6], ['Long', 10]],
+    details: [
+      { label: 'Dimensions', value: '38 mm case' },
+      { label: 'Weight', value: '52 g' },
+      { label: 'Made of', value: 'Steel, leather' },
+    ],
+  },
+  {
+    slug: 'moonlight-lamp',
+    category: 'home',
+    title: 'Moonlight lamp',
+    description: 'A glass moon on a turned foot. It makes any room look better at night.',
+    image: '/products/lamp.webp',
+    alt: 'Round glass lamp on a slim base',
+    tint: '#F7DDD0',
+    price: 11800,
+    option: 'cord',
+    variants: [['2 m', 18], ['4 m', 11]],
+    details: [
+      { label: 'Dimensions', value: '26 x 26 x 48 cm' },
+      { label: 'Weight', value: '2.1 kg' },
+      { label: 'Made of', value: 'Glass, steel' },
+    ],
+  },
+  {
+    slug: 'big-talk-lipstick',
+    category: 'beauty',
+    title: 'Big Talk lipstick',
+    description: 'One pass, full color. It survives lunch and long goodbyes.',
+    image: '/products/lip.webp',
+    alt: 'Open lipstick with its cap beside it',
+    tint: '#F5DCD8',
+    price: 2400,
+    option: 'finish',
+    variants: [['Satin', 22], ['Matte', 9], ['Gloss', 2]],
+    details: [
+      { label: 'Dimensions', value: '2 x 2 x 8 cm' },
+      { label: 'Weight', value: '28 g' },
+      { label: 'Made of', value: 'Wax, pigment, metal' },
+    ],
+  },
+  {
+    slug: 'long-haul-headphones',
+    category: 'tech',
+    title: 'Long Haul headphones',
+    description: 'Closed back, soft band and thirty hours between charges.',
+    image: '/products/buds.webp',
+    alt: 'Over-ear headphones with a padded band',
+    tint: '#ECE4D8',
+    price: 22900,
+    option: 'fit',
+    variants: [['Regular', 12], ['Small', 8]],
+    details: [
+      { label: 'Dimensions', value: '19 x 8 x 20 cm' },
+      { label: 'Weight', value: '286 g' },
+      { label: 'Made of', value: 'Aluminum, leather' },
+    ],
+  },
+  {
+    slug: 'coupe-glasses-pair',
+    category: 'kitchen',
+    title: 'Coupe glasses, pair',
+    description: 'Wide, thin and made for a slow toast.',
+    image: '/products/coupe.webp',
+    alt: 'Two wide coupe glasses with a drink',
+    tint: '#F5EACB',
+    price: 4600,
+    option: 'height',
+    variants: [['14 cm', 12], ['17 cm', 20]],
+    details: [
+      { label: 'Dimensions', value: '11 x 11 x 17 cm' },
+      { label: 'Weight', value: '190 g' },
+      { label: 'Made of', value: 'Crystal glass' },
+    ],
+  },
+  {
+    slug: 'cat-eye-sunglasses',
+    category: 'wear',
+    title: 'Cat-eye sunglasses',
+    description: 'Sharp corners, dark lenses, no small talk.',
+    image: '/products/shades.webp',
+    alt: 'Cat-eye sunglasses',
+    tint: '#E4E2D6',
+    price: 9800,
+    option: 'width',
+    variants: [['Narrow', 7], ['Wide', 0]],
+    details: [
+      { label: 'Dimensions', value: '14 x 5 x 15 cm' },
+      { label: 'Weight', value: '31 g' },
+      { label: 'Made of', value: 'Acetate, steel' },
+    ],
+  },
+  {
+    slug: 'heavy-hoops',
+    category: 'wear',
+    title: 'Heavy hoops',
+    description: 'Thick, hollow and light enough to forget you have them on.',
+    image: '/products/hoops.webp',
+    alt: 'Two thick hoop earrings on a block',
+    tint: '#DCE8EF',
+    price: 7200,
+    option: 'size',
+    variants: [['Small', 5], ['Large', 9]],
+    details: [
+      { label: 'Dimensions', value: '4 x 4 x 1 cm' },
+      { label: 'Weight', value: '12 g' },
+      { label: 'Made of', value: 'Plated silver' },
+    ],
+  },
+  {
+    slug: 'clear-day-helmet',
+    category: 'ride',
+    title: 'Clear Day helmet',
+    description: 'Gloss shell, mirror visor and a lining you can wash.',
+    image: '/products/helmet.webp',
+    alt: 'Full-face helmet with a mirror visor',
+    tint: '#DCE3EE',
+    price: 34000,
+    option: 'size',
+    variants: [['M', 4], ['L', 1], ['XL', 6]],
+    details: [
+      { label: 'Dimensions', value: '26 x 35 x 27 cm' },
+      { label: 'Weight', value: '1.45 kg' },
+      { label: 'Made of', value: 'Composite, foam' },
+    ],
+  },
+];

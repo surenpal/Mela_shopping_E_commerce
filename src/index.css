@@ -1,6 +1,76 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@import '@fontsource-variable/onest';
 
-.cl-avtarBox {
-    width: 3rem;
-    height: 3rem;
+@theme {
+  --font-sans: 'Onest Variable', 'Segoe UI', Arial, sans-serif;
+  --color-forest: #0a4a3a;
+  --color-forest-light: #0f6650;
+  --color-sun: #ffc21a;
+  --color-ink: #12211c;
+  --color-mute: #53635c;
+  --color-line: #dce2dd;
+  --color-mist: #f1f4f1;
+  --color-leaf: #e4f0ea;
+  --color-alert: #a3330b;
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  body {
+    @apply bg-white text-ink antialiased;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid #1d6fe0;
+    outline-offset: 2px;
+  }
+}
+
+/* Shared looks that appear on many pages. */
+@utility wrap {
+  @apply mx-auto w-full max-w-[1400px] px-[clamp(14px,2.4vw,32px)];
+}
+@utility title {
+  @apply text-[clamp(30px,3.6vw,50px)] leading-none font-bold tracking-[-0.045em];
+}
+@utility btn {
+  @apply inline-flex min-h-[46px] shrink-0 items-center justify-center rounded-[13px] bg-forest px-5 text-center font-semibold whitespace-nowrap text-white transition hover:bg-forest-light active:scale-[0.97] disabled:bg-line disabled:text-mute disabled:active:scale-100;
+}
+@utility btn-pay {
+  @apply inline-flex min-h-[62px] w-full items-center justify-center rounded-[17px] bg-sun px-5 text-lg font-bold transition hover:brightness-95 disabled:bg-line disabled:text-mute;
+}
+@utility textlink {
+  @apply inline-flex min-h-11 items-center font-semibold text-forest underline underline-offset-4;
+}
+@utility input {
+  @apply h-[50px] w-full rounded-xl border-[1.5px] border-line bg-white px-3.5;
+}
+
+/* The cart slides in from the side where its button is. */
+.drawer {
+  transition: translate 0.28s var(--ease-settle), overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+  translate: 100% 0;
+  &::backdrop {
+    background: rgb(8 30 22 / 0.5);
+  }
+  &[open] {
+    translate: 0 0;
+  }
+  @starting-style {
+    &[open] {
+      translate: 100% 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
