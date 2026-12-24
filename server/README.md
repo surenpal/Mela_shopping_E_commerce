@@ -27,6 +27,10 @@ npm run dev              # http://localhost:4000
 | `PUT /cart/items/:variantId` | Sets how many of one item are in the cart; `0` removes it |
 | `POST /checkout` | Turns the cart into an order and holds the stock for 30 minutes |
 | `GET /orders/:publicId` | One order and its status |
+| `GET /payments` | Whether card payment is on |
+| `POST /orders/:publicId/pay` | Opens Stripe's payment page for an order and returns its address |
+| `POST /orders/:publicId/check-payment` | Asks Stripe whether the order was paid, and returns the order |
+| `POST /webhooks/stripe` | Stripe's own signed message about a payment |
 | `POST /messages` | Saves a message from the contact page |
 | `POST /subscribers` | Saves an address for the newsletter |
 | `GET /health` | Whether the API can reach the database |

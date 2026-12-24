@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useCart, useCheckout } from '../api/cart';
+import { useCart, useCheckout, usePay, usePaymentStatus } from '../api/cart';
 import CartLines from '../components/CartLines';
 import Problem from '../components/Problem';
 import { money } from '../format';
@@ -20,6 +20,8 @@ export default function Checkout() {
   const navigate = useNavigate();
   const { data: cart, error, refetch } = useCart();
   const checkout = useCheckout();
+  const pay = usePay();
+  const { data: payment } = usePaymentStatus();
   // One key per visit to this page. If the button is pressed twice, the server still makes one order.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
 
@@ -33,7 +35,14 @@ export default function Checkout() {
         email: text('email'),
         shipTo: { name: text('name'), address: text('address'), city: text('city'), postalCode: text('postalCode'), country: text('country'), phone: text('phone') },
       },
-      { onSuccess: ({ publicId }) => navigate(`/order/${publicId}`, { replace: true }) },
+      {
+        onSuccess: ({ publicId }) => {
+          const openOrder = () => navigate(`/order/${publicId}`, { replace: true });
+          // If the payment page does not open, the order page has a button to try again.
+          if (payment?.enabled) pay.mutate(publicId, { onError: openOrder });
+          else openOrder();
+        },
+      },
     );
   };
 
@@ -74,15 +83,19 @@ export default function Checkout() {
           <Field label="Phone for the courier" name="phone" type="tel" autoComplete="tel" minLength={5} maxLength={30} />
           <div className="rounded-2xl bg-mist p-4.5">
             <b>Payment</b>
-            <p className="mt-1 text-mute">Card payment is not switched on yet. You can place an order, and nothing is charged.</p>
+            <p className="mt-1 text-mute">
+              {payment?.enabled
+                ? 'You pay by card on the next page, which belongs to Stripe. This is a test: use card 4242 4242 4242 4242 with any future date and any CVC. No real money moves.'
+                : 'Card payment is not switched on yet. You can place an order, and nothing is charged.'}
+            </p>
           </div>
           {checkout.isError && (
             <p role="alert" className="font-semibold text-alert">
               {checkout.error.message}
             </p>
           )}
-          <button type="submit" className="btn-pay" disabled={!cart || busy}>
-            {busy ? 'Placing your order…' : `Place order${cart ? `, ${money(cart.total, cart.currency)}` : ''}`}
+          <button type="submit" className="btn-pay" disabled={!cart || !payment || busy}>
+            {busy ? 'One moment…' : `${payment?.enabled ? 'Continue to payment' : 'Place order'}${cart ? `, ${money(cart.total, cart.currency)}` : ''}`}
           </button>
         </form>
       </div>

@@ -1,6 +1,16 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('search, add to cart, check out and see the order', async ({ page }) => {
+async function fillAddress(page: Page) {
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('test@example.com');
+  await page.getByLabel('Full name').fill('Test Shopper');
+  await page.getByLabel('Address').fill('1-2-3 Umejima');
+  await page.getByLabel('City').fill('Tokyo');
+  await page.getByLabel('Postal code').fill('121-0816');
+  await page.getByLabel('Country').fill('Japan');
+  await page.getByLabel('Phone for the courier').fill('0312345678');
+}
+
+test('search, add to cart, check out and pay', async ({ page }) => {
   await page.goto('/');
   const search = page.getByRole('searchbox', { name: 'Search the store' });
   await search.fill('headphones');
@@ -23,22 +33,38 @@ test('search, add to cart, check out and see the order', async ({ page }) => {
   await expect(cart).toBeHidden();
 
   // An empty form must not make an order.
-  await page.getByRole('button', { name: /Place order/ }).click();
+  await page.getByRole('button', { name: /Continue to payment/ }).click();
   await expect(page).toHaveURL(/checkout/);
 
-  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('test@example.com');
-  await page.getByLabel('Full name').fill('Test Shopper');
-  await page.getByLabel('Address').fill('1-2-3 Umejima');
-  await page.getByLabel('City').fill('Tokyo');
-  await page.getByLabel('Postal code').fill('121-0816');
-  await page.getByLabel('Country').fill('Japan');
-  await page.getByLabel('Phone for the courier').fill('0312345678');
-  await page.getByRole('button', { name: 'Place order, $229' }).click();
+  await fillAddress(page);
+  await page.getByRole('button', { name: 'Continue to payment, $229' }).click();
+
+  // A refused card keeps the visitor on the payment page.
+  await page.getByRole('link', { name: 'Pay with a bad card' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Your card was declined.');
+  await page.getByRole('link', { name: 'Pay', exact: true }).click();
 
   await expect(page).toHaveURL(/\/order\/.+/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Order saved.');
-  await expect(page.getByText('nothing was charged')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Paid. Packing it now.');
   await expect(page.getByRole('button', { name: 'Cart 0' })).toBeVisible();
+});
+
+test('leave the payment page, come back later and pay', async ({ page }) => {
+  await page.goto('/product/big-talk-lipstick');
+  await page.getByRole('button', { name: 'Add to cart: Big Talk lipstick' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Go to checkout' }).click();
+  await fillAddress(page);
+  await page.getByRole('button', { name: 'Continue to payment, $30' }).click();
+  await expect(page.getByRole('heading', { name: 'Test payment page' })).toBeVisible();
+  await page.goBack();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Order saved.');
+  await expect(page.getByText('Your items are held for you until')).toBeVisible();
+  await page.getByRole('button', { name: 'Pay $30' }).click();
+  await page.getByRole('link', { name: 'Back to the shop' }).click();
+  await page.getByRole('button', { name: 'Pay $30' }).click();
+  await page.getByRole('link', { name: 'Pay', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Paid. Packing it now.');
 });
 
 test('filters live in the address and the back button brings them back', async ({ page }) => {

@@ -79,6 +79,23 @@ export const orders = pgTable('orders', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// The database adds a row here by itself whenever an order's status changes.
+export const orderEvents = pgTable('order_events', {
+  id: id(),
+  orderId: bigint('order_id', { mode: 'number' }).notNull().references(() => orders.id),
+  fromStatus: orderStatus('from_status'),
+  toStatus: orderStatus('to_status').notNull(),
+});
+
+export const payments = pgTable('payments', {
+  id: id(),
+  orderId: bigint('order_id', { mode: 'number' }).notNull().references(() => orders.id),
+  providerRef: text('provider_ref').notNull().unique(),
+  status: pgEnum('payment_status', ['pending', 'succeeded', 'failed', 'refunded'])().notNull().default('pending'),
+  amount: bigint({ mode: 'number' }).notNull(),
+  currency: char({ length: 3 }).notNull(),
+});
+
 export const orderItems = pgTable('order_items', {
   id: id(),
   orderId: bigint('order_id', { mode: 'number' }).notNull().references(() => orders.id),

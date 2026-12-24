@@ -43,12 +43,40 @@ npm run lint
 npm test                 # needs the database; the first time, run: npx playwright install chromium
 ```
 
-The tests place real orders in your local database. Orders give their stock back after 30 minutes.
+The tests place real orders in your local database. They use a stand-in for Stripe, so they need no Stripe account.
+
+## Card payment, in test mode
+
+Visitors pay on Stripe's own page, so card numbers never reach this shop. Only test keys are accepted, so nobody can be charged.
+
+1. Create a free account at [stripe.com](https://dashboard.stripe.com/register). You do not need to add your bank or business details for testing.
+2. Open a sandbox and copy its secret key from [API keys](https://dashboard.stripe.com/apikeys). It starts with `sk_test_`.
+3. Paste it into `server/.env` after `STRIPE_SECRET_KEY=` and start the server again. Never put the key in the code or in a chat.
+
+| Test card | What happens |
+| --- | --- |
+| `4242 4242 4242 4242` | The payment works |
+| `4000 0000 0000 0002` | The card is declined |
+| `4000 0000 0000 3220` | The bank asks the visitor to confirm |
+
+Use any future date and any three digits for the CVC. Without a key, the shop still saves orders and says that payment is off.
+
+An order that is not paid in time is cancelled and its stock returns. A payment that arrives after that is refunded.
 
 ## Put it online
 
-The shop asks for its data at `/api` on its own address. Whoever hosts the shop must forward `/api/…` to the server without the `/api` part, as `vite.config.js` does on your computer. Without a running server and database, the shop opens but shows no products.
+The shop stays on Vercel. The server can run on [Render](https://render.com) and the database on [Neon](https://neon.com). Both have a free plan that needs no card. The free server sleeps after 15 quiet minutes, and the next visitor waits about a minute. Vercel's free plan does not allow commercial use, so a store that really sells needs a paid plan or another host.
 
-## Not connected yet
+1. In Neon, create a project in Singapore. Copy the connection string with **connection pooling switched off**: the search needs a direct connection.
+2. In Render, choose **New > Blueprint** and pick this repository. It reads `render.yaml` and asks for:
+   - `DATABASE_URL`: the string from Neon
+   - `SHOP_ORIGIN`: the address of the shop, such as `https://mela-shopping-e-commerce.vercel.app`, with no `/` at the end
+   - `STRIPE_SECRET_KEY`: your test key
+3. In Stripe, add a webhook for `checkout.session.completed` that sends to `https://<your server>/webhooks/stripe`. Copy its signing secret and add it in Render, under **Environment**, as `STRIPE_WEBHOOK_SECRET`.
+4. In `vercel.json`, add this as the first entry of `rewrites`:
 
-Card payment. Checkout saves the order and holds the items for 30 minutes, then the order is cancelled and the stock returns. Nothing is charged.
+   ```json
+   { "source": "/api/:path*", "destination": "https://<your server>/:path*" }
+   ```
+
+Until step 4 is live, the shop opens but shows no products.

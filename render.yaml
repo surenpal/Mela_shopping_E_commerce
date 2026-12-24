@@ -1,0 +1,24 @@
+# Render reads this file to host the server in /server. See "Put it online" in README.md.
+services:
+  - type: web
+    name: mela-server
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: npm ci
+    # The seed only adds sample products that are missing. Take it out once you sell your own.
+    startCommand: npm run db:migrate && npm run db:seed && npm start
+    healthCheckPath: /payments
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: TRUST_PROXY
+        value: 'true'
+      # Render asks for these. They are never stored in the code.
+      - key: DATABASE_URL
+        sync: false
+      - key: SHOP_ORIGIN
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false

@@ -5,16 +5,18 @@ import rateLimit from '@fastify/rate-limit';
 import { sql } from 'drizzle-orm';
 import Fastify from 'fastify';
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
+import type Stripe from 'stripe';
 import type { Db } from './db/client.ts';
 import { cartRoutes } from './routes/cart.ts';
 import { catalogRoutes } from './routes/catalog.ts';
 import { messageRoutes } from './routes/messages.ts';
 import { orderRoutes } from './routes/orders.ts';
+import { paymentRoutes } from './routes/payments.ts';
 
-type Options = { db: Db; shopOrigin: string; logger?: boolean; requestsPerMinute?: number };
+type Options = { db: Db; shopOrigin: string; stripe?: Stripe; webhookSecret?: string; trustProxy?: boolean; logger?: boolean; requestsPerMinute?: number };
 
-export async function buildApp({ db, shopOrigin, logger = false, requestsPerMinute = 300 }: Options) {
-  const app = Fastify({ logger }).withTypeProvider<ZodTypeProvider>();
+export async function buildApp({ db, shopOrigin, stripe, webhookSecret, trustProxy = false, logger = false, requestsPerMinute = 300 }: Options) {
+  const app = Fastify({ logger, trustProxy }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
@@ -38,6 +40,7 @@ export async function buildApp({ db, shopOrigin, logger = false, requestsPerMinu
   await app.register(catalogRoutes, { db });
   await app.register(cartRoutes, { db, secureCookie: shopOrigin.startsWith('https:') });
   await app.register(orderRoutes, { db });
+  await app.register(paymentRoutes, { db, payments: stripe && { stripe, shopOrigin }, webhookSecret });
   await app.register(messageRoutes, { db });
 
   return app;

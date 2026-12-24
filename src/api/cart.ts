@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Cart } from '../../server/src/routes/cart.ts';
 import type { CheckoutForm, Order } from '../../server/src/routes/orders.ts';
+import type { PaymentStatus } from '../../server/src/routes/payments.ts';
 import { api } from './client';
 
 export type CartItem = Cart['items'][number];
@@ -48,5 +49,28 @@ export function useCheckout() {
   });
 }
 
-export const useOrder = (publicId: string) =>
-  useQuery({ queryKey: ['order', publicId], queryFn: ({ signal }) => api<Order>(`/orders/${encodeURIComponent(publicId)}`, 'GET', undefined, signal) });
+// `returned` means the visitor just came back from the payment page, so the server asks Stripe for the result.
+export const useOrder = (publicId: string, returned: boolean) =>
+  useQuery({
+    queryKey: ['order', publicId, returned],
+    queryFn: ({ signal }) => {
+      const path = `/orders/${encodeURIComponent(publicId)}`;
+      return returned ? api<Order>(`${path}/check-payment`, 'POST', undefined, signal) : api<Order>(path, 'GET', undefined, signal);
+    },
+    // Ask again while the answer from the bank is on its way.
+    refetchInterval: ({ state }) => (returned && state.data?.status === 'pending' ? 4000 : false),
+  });
+
+export const usePaymentStatus = () =>
+  useQuery({ queryKey: ['payments'], queryFn: ({ signal }) => api<PaymentStatus>('/payments', 'GET', undefined, signal), staleTime: 300_000 });
+
+// Moves the browser to Stripe's payment page.
+export const usePay = () =>
+  useMutation({
+    mutationFn: (publicId: string) => api<{ url: string }>(`/orders/${publicId}/pay`, 'POST'),
+    onSuccess: ({ url }, publicId) => {
+      // The browser's back button should open the order, not the finished checkout form.
+      window.history.replaceState(null, '', `/order/${publicId}`);
+      window.location.assign(url);
+    },
+  });

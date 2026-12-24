@@ -15,7 +15,7 @@ const CheckoutForm = z.object({
 });
 export type CheckoutForm = z.infer<typeof CheckoutForm>;
 
-const Order = z.object({
+export const OrderSchema = z.object({
   publicId: z.string(),
   status: z.enum(orderStatus.enumValues),
   subtotal: z.number().int(),
@@ -25,7 +25,18 @@ const Order = z.object({
   heldUntil: z.iso.datetime().nullable(),
   items: z.array(z.object({ title: z.string(), unitPrice: z.number().int(), quantity: z.number().int() })),
 });
-export type Order = z.infer<typeof Order>;
+export type Order = z.infer<typeof OrderSchema>;
+
+export async function readOrder(db: Db, publicId: string): Promise<Order | undefined> {
+  const [order] = await db.select().from(orders).where(eq(orders.publicId, publicId));
+  if (!order) return undefined;
+  const items = await db
+    .select({ title: orderItems.title, unitPrice: orderItems.unitPrice, quantity: orderItems.quantity })
+    .from(orderItems)
+    .where(eq(orderItems.orderId, order.id))
+    .orderBy(asc(orderItems.id));
+  return { ...order, heldUntil: order.reservedUntil?.toISOString() ?? null, items };
+}
 
 const Problem = z.object({ error: z.string() });
 
@@ -47,16 +58,10 @@ export const orderRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
   // The answer still leaves out the email and address.
   app.get(
     '/orders/:publicId',
-    { schema: { params: z.object({ publicId: z.uuid() }), response: { 200: Order, 404: Problem } } },
+    { schema: { params: z.object({ publicId: z.uuid() }), response: { 200: OrderSchema, 404: Problem } } },
     async ({ params }, reply) => {
-      const [order] = await db.select().from(orders).where(eq(orders.publicId, params.publicId));
-      if (!order) return reply.code(404).send({ error: 'We could not find this order.' });
-      const items = await db
-        .select({ title: orderItems.title, unitPrice: orderItems.unitPrice, quantity: orderItems.quantity })
-        .from(orderItems)
-        .where(eq(orderItems.orderId, order.id))
-        .orderBy(asc(orderItems.id));
-      return { ...order, heldUntil: order.reservedUntil?.toISOString() ?? null, items };
+      const order = await readOrder(db, params.publicId);
+      return order ?? reply.code(404).send({ error: 'We could not find this order.' });
     },
   );
 };

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, lt, notInArray, sql } from 'drizzle-orm';
 import { readCart } from './cart.ts';
 import type { Db } from './db/client.ts';
 import { cartItems, carts, inventory, orderItems, orders, stockMovements, type ShipTo } from './db/schema.ts';
@@ -7,7 +7,11 @@ const HOLD_MINUTES = 30;
 
 // A problem the shopper can fix, such as an item that just sold out.
 export class CheckoutError extends Error {
-  statusCode = 409;
+  statusCode: number;
+  constructor(message: string, statusCode = 409) {
+    super(message);
+    this.statusCode = statusCode;
+  }
 }
 
 export type Checkout = { idempotencyKey: string; email: string; shipTo: ShipTo };
@@ -56,12 +60,12 @@ export async function placeOrder(db: Db, cartId: string, { idempotencyKey, email
 }
 
 // Cancels unpaid orders whose hold has ended, and puts their stock back. Returns how many.
-export async function releaseExpiredOrders(db: Db): Promise<number> {
+export async function releaseExpiredOrders(db: Db, except: string[] = []): Promise<number> {
   return db.transaction(async (tx) => {
     const expired = await tx
       .select({ id: orders.id })
       .from(orders)
-      .where(and(eq(orders.status, 'pending'), lt(orders.reservedUntil, sql`now()`)))
+      .where(and(eq(orders.status, 'pending'), lt(orders.reservedUntil, sql`now()`), notInArray(orders.publicId, except)))
       .orderBy(asc(orders.id))
       .limit(100)
       // Two servers never work on the same order.
@@ -69,7 +73,7 @@ export async function releaseExpiredOrders(db: Db): Promise<number> {
 
     for (const { id } of expired) {
       await tx.update(orders).set({ status: 'cancelled' }).where(eq(orders.id, id));
-      const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, id));
+      const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, id)).orderBy(asc(orderItems.variantId));
       for (const { variantId, quantity } of items) {
         if (variantId === null) continue;
         await tx.update(inventory).set({ reserved: sql`${inventory.reserved} - ${quantity}` }).where(eq(inventory.variantId, variantId));

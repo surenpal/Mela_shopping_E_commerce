@@ -20,6 +20,11 @@ const queryClient = new QueryClient({
   },
 });
 
+// Coming back from the payment page can show a frozen copy of this page. Load the current one instead.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) window.location.reload();
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
