@@ -17,6 +17,8 @@ export async function seed(db: Db): Promise<number> {
           slug: item.slug,
           title: item.title,
           description: item.description,
+          tint: item.tint,
+          details: item.details,
           isPublished: true,
         })
         .onConflictDoNothing()

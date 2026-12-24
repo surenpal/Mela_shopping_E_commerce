@@ -1,3 +1,4 @@
+import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -5,7 +6,10 @@ import { sql } from 'drizzle-orm';
 import Fastify from 'fastify';
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Db } from './db/client.ts';
+import { cartRoutes } from './routes/cart.ts';
 import { catalogRoutes } from './routes/catalog.ts';
+import { messageRoutes } from './routes/messages.ts';
+import { orderRoutes } from './routes/orders.ts';
 
 type Options = { db: Db; shopOrigin: string; logger?: boolean; requestsPerMinute?: number };
 
@@ -23,7 +27,8 @@ export async function buildApp({ db, shopOrigin, logger = false, requestsPerMinu
   });
 
   await app.register(helmet);
-  await app.register(cors, { origin: shopOrigin, credentials: true });
+  await app.register(cors, { origin: shopOrigin, credentials: true, methods: ['GET', 'POST', 'PUT'] });
+  await app.register(cookie);
   await app.register(rateLimit, { max: requestsPerMinute, timeWindow: '1 minute' });
 
   app.get('/health', async () => {
@@ -31,6 +36,9 @@ export async function buildApp({ db, shopOrigin, logger = false, requestsPerMinu
     return { status: 'ok' };
   });
   await app.register(catalogRoutes, { db });
+  await app.register(cartRoutes, { db, secureCookie: shopOrigin.startsWith('https:') });
+  await app.register(orderRoutes, { db });
+  await app.register(messageRoutes, { db });
 
   return app;
 }

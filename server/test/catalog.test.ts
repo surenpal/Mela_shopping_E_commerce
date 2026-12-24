@@ -1,10 +1,10 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { connect } from '../src/db/client.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { sampleProducts } from '../src/db/sample-data.ts';
-import { products } from '../src/db/schema.ts';
+import { inventory, products } from '../src/db/schema.ts';
 import { seed } from '../src/db/seed.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -37,23 +37,29 @@ describe('GET /products', () => {
   it('returns product cards with whole-number prices', async () => {
     const { status, body } = await get('/products?category=beauty&sort=price-asc');
     expect(status).toBe(200);
-    expect(body.items[0]).toEqual({
-      slug: 'slow-burn-lipstick',
-      title: 'Slow Burn lipstick',
+    expect(body.items[0]).toMatchObject({
+      slug: 'big-talk-lipstick',
+      title: 'Big Talk lipstick',
       category: 'Beauty',
       priceFrom: 2400,
       currency: 'USD',
       inStock: true,
-      image: { url: '/products/lip.jpg', alt: 'Red lipstick with a black and gold case' },
+      tint: '#F5DCD8',
+      variants: [
+        { options: { finish: 'Satin' }, price: 2400, available: 22 },
+        { options: { finish: 'Matte' }, price: 2400, available: 9 },
+        { options: { finish: 'Gloss' }, price: 2400, available: 2 },
+      ],
+      image: { url: '/products/lip.webp', alt: 'Open lipstick with its cap beside it' },
     });
   });
 
   it('finds a product when its name is misspelled', async () => {
-    expect(titles((await get('/products?q=lipstik')).body)).toEqual(['Slow Burn lipstick']);
+    expect(titles((await get('/products?q=lipstik')).body)).toEqual(['Big Talk lipstick']);
   });
 
   it('finds words in the description', async () => {
-    expect(titles((await get('/products?q=amber')).body)).toContain('Night Rose perfume');
+    expect(titles((await get('/products?q=amber')).body)).toContain('Amber Road perfume');
   });
 
   it('returns an empty list when nothing matches', async () => {
@@ -72,6 +78,20 @@ describe('GET /products', () => {
     expect(prices).toContain(2400);
     expect(prices).toContain(4800);
     expect(prices.every((price: number) => price >= 2400 && price <= 4800)).toBe(true);
+  });
+
+  it('can leave out products that are sold out', async () => {
+    const beauty = async (query = '') => titles((await get(`/products?category=beauty${query}`)).body);
+    const { variants } = (await get('/products/amber-road-perfume')).body;
+    const ids = variants.map((variant: { id: number }) => variant.id);
+    const before = await db.select().from(inventory).where(inArray(inventory.variantId, ids));
+    await db.update(inventory).set({ onHand: 0 }).where(inArray(inventory.variantId, ids));
+    try {
+      expect(await beauty()).toHaveLength(2);
+      expect(await beauty('&inStock=true')).toEqual(['Big Talk lipstick']);
+    } finally {
+      for (const row of before) await db.update(inventory).set({ onHand: row.onHand }).where(eq(inventory.variantId, row.variantId));
+    }
   });
 
   it('sorts by price in both directions', async () => {
@@ -101,7 +121,7 @@ describe('GET /products', () => {
 
 describe('GET /products/:slug', () => {
   it('returns every option with what is left to buy', async () => {
-    const { status, body } = await get('/products/night-rose-perfume');
+    const { status, body } = await get('/products/amber-road-perfume');
     expect(status).toBe(200);
     expect(body.category).toEqual({ slug: 'beauty', name: 'Beauty' });
     expect(body.variants.map((v: { options: object; available: number }) => [v.options, v.available])).toEqual([
@@ -111,12 +131,17 @@ describe('GET /products/:slug', () => {
     ]);
   });
 
+  it('returns the facts shown on the product page', async () => {
+    const { body } = await get('/products/amber-road-perfume');
+    expect(body.details).toContainEqual({ label: 'Weight', value: '310 g' });
+  });
+
   it('answers 404 for an unknown product', async () => {
     expect((await get('/products/nothing-here')).status).toBe(404);
   });
 
   it('hides a product that is not published', async () => {
-    const slug = 'night-rose-perfume';
+    const slug = 'amber-road-perfume';
     await db.update(products).set({ isPublished: false }).where(eq(products.slug, slug));
     try {
       expect((await get(`/products/${slug}`)).status).toBe(404);

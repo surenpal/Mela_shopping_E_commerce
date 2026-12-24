@@ -1,6 +1,6 @@
 // TypeScript view of the tables the API uses so far.
 // The SQL files in /migrations create the tables. This file must match them.
-import { bigint, boolean, char, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, boolean, char, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 const id = () => bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
 
@@ -18,6 +18,8 @@ export const products = pgTable('products', {
   title: text().notNull(),
   description: text().notNull().default(''),
   isPublished: boolean('is_published').notNull().default(false),
+  tint: text().notNull().default('#F1F4F1'),
+  details: jsonb().$type<{ label: string; value: string }[]>().notNull().default([]),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -42,4 +44,66 @@ export const inventory = pgTable('inventory', {
   variantId: bigint('variant_id', { mode: 'number' }).primaryKey().references(() => productVariants.id),
   onHand: integer('on_hand').notNull().default(0),
   reserved: integer().notNull().default(0),
+});
+
+export const carts = pgTable('carts', {
+  id: uuid().primaryKey().defaultRandom(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const cartItems = pgTable(
+  'cart_items',
+  {
+    cartId: uuid('cart_id').notNull().references(() => carts.id),
+    variantId: bigint('variant_id', { mode: 'number' }).notNull().references(() => productVariants.id),
+    quantity: integer().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.cartId, table.variantId] })],
+);
+
+export const orderStatus = pgEnum('order_status', ['pending', 'paid', 'packed', 'shipped', 'delivered', 'cancelled', 'refunded']);
+export type ShipTo = { name: string; address: string; city: string; postalCode: string; country: string; phone: string };
+
+export const orders = pgTable('orders', {
+  id: id(),
+  publicId: uuid('public_id').notNull().unique().defaultRandom(),
+  email: text().notNull(),
+  status: orderStatus().notNull().default('pending'),
+  currency: char({ length: 3 }).notNull(),
+  subtotal: bigint({ mode: 'number' }).notNull(),
+  shipping: bigint({ mode: 'number' }).notNull().default(0),
+  total: bigint({ mode: 'number' }).notNull(),
+  shipTo: jsonb('ship_to').$type<ShipTo>().notNull(),
+  idempotencyKey: uuid('idempotency_key').notNull().unique(),
+  reservedUntil: timestamp('reserved_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const orderItems = pgTable('order_items', {
+  id: id(),
+  orderId: bigint('order_id', { mode: 'number' }).notNull().references(() => orders.id),
+  variantId: bigint('variant_id', { mode: 'number' }).references(() => productVariants.id),
+  title: text().notNull(),
+  unitPrice: bigint('unit_price', { mode: 'number' }).notNull(),
+  quantity: integer().notNull(),
+});
+
+export const stockMovements = pgTable('stock_movements', {
+  id: id(),
+  variantId: bigint('variant_id', { mode: 'number' }).notNull().references(() => productVariants.id),
+  orderId: bigint('order_id', { mode: 'number' }).references(() => orders.id),
+  reason: pgEnum('stock_reason', ['restock', 'reserve', 'release', 'sale', 'return', 'adjust'])().notNull(),
+  quantity: integer().notNull(),
+});
+
+export const contactMessages = pgTable('contact_messages', {
+  id: id(),
+  name: text().notNull(),
+  email: text().notNull(),
+  body: text().notNull(),
+});
+
+export const subscribers = pgTable('subscribers', {
+  email: text().primaryKey(),
+  unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
 });

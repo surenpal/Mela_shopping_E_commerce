@@ -1,8 +1,17 @@
-import { and, asc, count, desc, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Db } from '../db/client.ts';
 import { categories, inventory, productImages, products, productVariants } from '../db/schema.ts';
+
+const Variant = z.object({
+  id: z.number().int(),
+  sku: z.string(),
+  options: z.record(z.string(), z.string()),
+  price: z.number().int(),
+  currency: z.string(),
+  available: z.number().int(),
+});
 
 const ProductCard = z.object({
   slug: z.string(),
@@ -11,7 +20,9 @@ const ProductCard = z.object({
   priceFrom: z.number().int(),
   currency: z.string(),
   inStock: z.boolean(),
+  tint: z.string(),
   image: z.object({ url: z.string(), alt: z.string() }).nullable(),
+  variants: z.array(Variant),
 });
 
 const ProductPage = z.object({
@@ -20,16 +31,9 @@ const ProductPage = z.object({
   description: z.string(),
   category: z.object({ slug: z.string(), name: z.string() }),
   images: z.array(z.object({ url: z.string(), alt: z.string() })),
-  variants: z.array(
-    z.object({
-      id: z.number().int(),
-      sku: z.string(),
-      options: z.record(z.string(), z.string()),
-      price: z.number().int(),
-      currency: z.string(),
-      available: z.number().int(),
-    }),
-  ),
+  tint: z.string(),
+  details: z.array(z.object({ label: z.string(), value: z.string() })),
+  variants: z.array(Variant),
 });
 
 const ListQuery = z.object({
@@ -37,12 +41,22 @@ const ListQuery = z.object({
   category: z.string().max(60).optional(),
   minPrice: z.coerce.number().int().min(0).optional(),
   maxPrice: z.coerce.number().int().min(0).optional(),
+  inStock: z.stringbool().optional(),
   sort: z.enum(['newest', 'price-asc', 'price-desc', 'name']).optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   perPage: z.coerce.number().int().min(1).max(48).default(24),
 });
 
+const ProductList = z.object({ items: z.array(ProductCard), page: z.number(), perPage: z.number(), total: z.number() });
+const CategoryList = z.array(z.object({ slug: z.string(), name: z.string(), products: z.number().int() }));
 const NotFound = z.object({ error: z.string() });
+
+// The shop imports these types, so a changed field shows up as an error there.
+export type ProductList = z.infer<typeof ProductList>;
+export type ProductCard = z.infer<typeof ProductCard>;
+export type ProductPage = z.infer<typeof ProductPage>;
+export type Variant = z.infer<typeof Variant>;
+export type CategoryList = z.infer<typeof CategoryList>;
 
 export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   // One row per product: its lowest price, and whether any variant can be bought.
@@ -58,7 +72,24 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
     .groupBy(productVariants.productId)
     .as('offers');
 
-  app.get('/categories', { schema: { response: { 200: z.array(z.object({ slug: z.string(), name: z.string(), products: z.number().int() })) } } }, () =>
+  // Every option of these products, with what is left to buy.
+  const variantsOf = (productIds: number[]) =>
+    db
+      .select({
+        productId: productVariants.productId,
+        id: productVariants.id,
+        sku: productVariants.sku,
+        options: productVariants.options,
+        price: productVariants.price,
+        currency: productVariants.currency,
+        available: sql<number>`coalesce(${inventory.onHand} - ${inventory.reserved}, 0)`.mapWith(Number),
+      })
+      .from(productVariants)
+      .leftJoin(inventory, eq(inventory.variantId, productVariants.id))
+      .where(inArray(productVariants.productId, productIds))
+      .orderBy(asc(productVariants.id));
+
+  app.get('/categories', { schema: { response: { 200: CategoryList } } }, () =>
     db
       .select({ slug: categories.slug, name: categories.name, products: count(products.id) })
       .from(categories)
@@ -72,7 +103,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
     {
       schema: {
         querystring: ListQuery,
-        response: { 200: z.object({ items: z.array(ProductCard), page: z.number(), perPage: z.number(), total: z.number() }) },
+        response: { 200: ProductList },
       },
     },
     async ({ query }) => {
@@ -85,6 +116,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
         query.category ? eq(categories.slug, query.category) : undefined,
         query.minPrice === undefined ? undefined : gte(offers.priceFrom, query.minPrice),
         query.maxPrice === undefined ? undefined : lte(offers.priceFrom, query.maxPrice),
+        query.inStock ? eq(offers.inStock, true) : undefined,
       );
 
       const bestMatch = sql`ts_rank(products.search, ${words}) + word_similarity(${q}, ${products.title}) DESC`;
@@ -100,15 +132,17 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
         SELECT json_build_object('url', i.url, 'alt', i.alt)
         FROM product_images i WHERE i.product_id = ${products.id} ORDER BY i.position LIMIT 1)`;
 
-      const [items, [matches]] = await Promise.all([
+      const [rows, [matches]] = await Promise.all([
         db
           .select({
+            id: products.id,
             slug: products.slug,
             title: products.title,
             category: categories.name,
             priceFrom: offers.priceFrom,
             currency: offers.currency,
             inStock: offers.inStock,
+            tint: products.tint,
             image: firstImage,
           })
           .from(products)
@@ -127,6 +161,8 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
           .where(where),
       ]);
 
+      const variants = await variantsOf(rows.map((row) => row.id));
+      const items = rows.map((row) => ({ ...row, variants: variants.filter((variant) => variant.productId === row.id) }));
       return { items, page, perPage, total: matches?.total ?? 0 };
     },
   );
@@ -141,6 +177,8 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
           slug: products.slug,
           title: products.title,
           description: products.description,
+          tint: products.tint,
+          details: products.details,
           category: { slug: categories.slug, name: categories.name },
         })
         .from(products)
@@ -154,19 +192,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
           .from(productImages)
           .where(eq(productImages.productId, product.id))
           .orderBy(asc(productImages.position)),
-        db
-          .select({
-            id: productVariants.id,
-            sku: productVariants.sku,
-            options: productVariants.options,
-            price: productVariants.price,
-            currency: productVariants.currency,
-            available: sql<number>`coalesce(${inventory.onHand} - ${inventory.reserved}, 0)`.mapWith(Number),
-          })
-          .from(productVariants)
-          .leftJoin(inventory, eq(inventory.variantId, productVariants.id))
-          .where(eq(productVariants.productId, product.id))
-          .orderBy(asc(productVariants.id)),
+        variantsOf([product.id]),
       ]);
 
       return { ...product, images, variants };

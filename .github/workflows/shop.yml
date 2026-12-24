@@ -1,0 +1,45 @@
+name: Shop
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://mela:mela@localhost:5432/mela
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: mela
+          POSTGRES_PASSWORD: mela
+          POSTGRES_DB: mela
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U mela"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run db:migrate && npm run db:seed
+        working-directory: server
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
